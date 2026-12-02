@@ -116,10 +116,6 @@ docker/secrets/dmz/nextcloud_postgres_password
 !docker/secrets/dmz/nextcloud_postgres_password.sops
 docker/secrets/dmz/nextcloud_postgres_user
 !docker/secrets/dmz/nextcloud_postgres_user.sops
-docker/secrets/dmz/oauth_client_id
-!docker/secrets/dmz/oauth_client_id.sops
-docker/secrets/dmz/oauth_client_secret
-!docker/secrets/dmz/oauth_client_secret.sops
 docker/secrets/dmz/oauth_encryption_key
 !docker/secrets/dmz/oauth_encryption_key.sops
 docker/secrets/dmz/oauth_secret
@@ -182,12 +178,6 @@ docker/secrets/prod/mailrise_discord_webhook_id
 !docker/secrets/prod/mailrise_discord_webhook_id.sops
 docker/secrets/prod/mailrise_discord_webhook_token
 !docker/secrets/prod/mailrise_discord_webhook_token.sops
-docker/secrets/prod/open_webui_oauth_client_id
-!docker/secrets/prod/open_webui_oauth_client_id.sops
-docker/secrets/prod/open_webui_oauth_client_secret
-!docker/secrets/prod/open_webui_oauth_client_secret.sops
-docker/secrets/prod/open_webui_secret_key
-!docker/secrets/prod/open_webui_secret_key.sops
 docker/secrets/prod/speedtest_tracker_app_key
 !docker/secrets/prod/speedtest_tracker_app_key.sops
 docker/secrets/prod/sure_oidc_client_secret

@@ -10,7 +10,8 @@
   ],
   "timezone": "Europe/Athens",
   "schedule": [
-    "after 12pm on friday and before 6am on saturday"
+    "after 12pm on friday",
+    "before 6am on saturday"
   ],
   "dependencyDashboard": {
     "enabled": true

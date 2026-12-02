@@ -12,7 +12,9 @@
   "schedule": [
     "after 6pm and before 8pm on friday"
   ],
-  "dependencyDashboard": true,
+  "dependencyDashboard": {
+    "enabled": true
+  },
   "minimumReleaseAge": "3 days",
   "pinDigests": false,
   "enabledManagers": [

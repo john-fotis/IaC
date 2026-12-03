@@ -19,7 +19,7 @@ x-sure-env: &sure-env
   OPENAI_ACCESS_TOKEN_FILE: ${SURE_OPENAI_ACCESS_TOKEN_FILE}
 
 x-sure-app: &sure-app
-  image: ghcr.io/we-promise/sure:0.7.6
+  image: ghcr.io/we-promise/sure:0.7.7
   profiles: ['prod']
   restart: unless-stopped
   stop_grace_period: 30s

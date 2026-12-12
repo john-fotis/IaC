@@ -78,8 +78,10 @@ services:
       - PERIPHERY_INCLUDE_DISK_MOUNTS=${PERIPHERY_INCLUDE_DISK_MOUNTS:-/etc/hostname}
       # PERIPHERY_EXCLUDE_DISK_MOUNTS: /snap,/etc/repos
       - PERIPHERY_ALLOWED_IPS=${PERIPHERY_ALLOWED_IPS:-${LOCAL_IPS}}
+      - PERIPHERY_CORE_PUBLIC_KEYS=${KOMODO_CORE_PUBLIC_KEY}
     volumes:
-      - /proc:/proc:ro
+      - periphery-config:/config
+      - /proc:/proc
       - ${PERIPHERY_ROOT_DIRECTORY:-/etc/komodo}:${PERIPHERY_ROOT_DIRECTORY:-/etc/komodo}
       - ${USERDIR}/docker:${USERDIR}/docker
     restart: unless-stopped
@@ -101,3 +103,5 @@ volumes:
   mongo-data:
     name: komodo-data
     driver: local
+  periphery-config:
+    name: komodo-periphery-config

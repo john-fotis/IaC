@@ -98,7 +98,7 @@ services:
 
   sure-db:
     container_name: sure-db
-    image: postgres:18-alpine
+    image: postgres:19-alpine
     profiles: ['prod']
     restart: unless-stopped
     stop_grace_period: 30s

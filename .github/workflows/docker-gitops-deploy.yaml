@@ -22,7 +22,8 @@ jobs:
   plan:
     runs-on: self-hosted
     outputs:
-      env_matrix: ${{ steps.detect.outputs.env_matrix }}
+      priority_matrix: ${{ steps.detect.outputs.priority_matrix }}
+      rest_matrix: ${{ steps.detect.outputs.rest_matrix }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -40,28 +41,56 @@ jobs:
           else
             FILES_TO_SCAN=$CHANGED_FILES
           fi
+          # Check if there are new updates for the defined services
           if [ -z "$FILES_TO_SCAN" ]; then
-            echo 'env_matrix=[]' >> "$GITHUB_OUTPUT"
+            echo 'priority_matrix=[]' >> "$GITHUB_OUTPUT"
+            echo 'rest_matrix=[]' >> "$GITHUB_OUTPUT"
             exit 0
           fi
-
+          # Detect which profiles have new updates and categorize them into 2 matrices
           PROFILES=$(yq eval '.services[].profiles | select(. != null) | .[]' $FILES_TO_SCAN \
-            | sort -u | grep -v -- '---' || true)
+            sort -u | grep -v -- '---' || true)
           if [ -z "$PROFILES" ]; then
-            echo 'env_matrix=[]' >> "$GITHUB_OUTPUT"
-          else
-            JSON_ARRAY=$(echo "$PROFILES" | jq -R . | jq -s -c .)
-            echo "env_matrix=$JSON_ARRAY" >> "$GITHUB_OUTPUT"
+            echo 'priority_matrix=[]' >> "$GITHUB_OUTPUT"
+            echo 'rest_matrix=[]' >> "$GITHUB_OUTPUT"
+            exit 0
           fi
+          # Set up environment lists
+          PRIORITY_PROFILES=$(echo "$PROFILES" | grep -x 'prod' || true)
+          REST_PROFILES=$(echo "$PROFILES" | grep -vx 'prod' || true)
+          # Deploy priority environment updates first
+          if [ -n "$PRIORITY_PROFILES" ]; then
+            PRIORITY_JSON=$(echo "$PRIORITY_PROFILES" | jq -R . | jq -s -c .)
+          else
+            PRIORITY_JSON='[]'
+          fi
+          echo "priority_matrix=$PRIORITY_JSON" >> "$GITHUB_OUTPUT"
+          # Deploy low priority environment updates
+          if [ -n "$REST_PROFILES" ]; then
+            REST_JSON=$(echo "$REST_PROFILES" | jq -R . | jq -s -c .)
+          else
+            REST_JSON='[]'
+          fi
+          echo "rest_matrix=$REST_JSON" >> "$GITHUB_OUTPUT"
 
-  deploy_prod:
+  deploy_priority:
+    name: deploy (${{ matrix.target }})
     needs: plan
-    if: ${{ contains(fromJson(needs.plan.outputs.env_matrix), 'prod') }}
+    if: >-
+      ${{
+        needs.plan.result == 'success' &&
+        needs.plan.outputs.priority_matrix != '[]' &&
+        needs.plan.outputs.priority_matrix != ''
+      }}
     runs-on: self-hosted
-    environment: prod
+    strategy:
+      matrix:
+        target: ${{ fromJson(needs.plan.outputs.priority_matrix) }}
+      fail-fast: false
+    environment: ${{ matrix.target }}
 
     concurrency:
-      group: docker-gitops-prod
+      group: docker-gitops-${{ matrix.target }}
       cancel-in-progress: false
 
     steps:
@@ -78,29 +107,29 @@ jobs:
           FORCE: ${{ inputs.force_deploy || 'false' }}
           VERBOSE: ${{ inputs.verbose || 'false' }}
         run: |
-          EXTRA_VARS="-e target_env=prod"
+          EXTRA_VARS="-e target_env=${{ matrix.target }}"
           EXTRA_VARS="$EXTRA_VARS -e dry_run=$DRY_RUN"
           EXTRA_VARS="$EXTRA_VARS -e force_deploy=$FORCE"
           EXTRA_VARS="$EXTRA_VARS -e verbose=$VERBOSE"
           EXTRA_VARS="$EXTRA_VARS -e skip_git_sync=true"
           EXTRA_VARS="$EXTRA_VARS -e git_current_commit=${{ github.sha }}"
-          echo "Executing prod with variables: $EXTRA_VARS"
+          echo "Executing for ${{ matrix.target }} with variables: $EXTRA_VARS"
           ansible-playbook -i inventories/docker.ini docker-deploy.yml $EXTRA_VARS
 
   deploy:
-    needs: [plan, deploy_prod]
+    needs: [plan, deploy_priority]
     if: >-
       ${{
         always() &&
         needs.plan.result == 'success' &&
-        (needs.deploy_prod.result == 'success' || needs.deploy_prod.result == 'skipped') &&
-        needs.plan.outputs.env_matrix != '[]' &&
-        needs.plan.outputs.env_matrix != ''
+        (needs.deploy_priority.result == 'success' || needs.deploy_priority.result == 'skipped') &&
+        needs.plan.outputs.rest_matrix != '[]' &&
+        needs.plan.outputs.rest_matrix != ''
       }}
     runs-on: self-hosted
     strategy:
       matrix:
-        target: ${{ fromJson(needs.plan.outputs.env_matrix) }}
+        target: ${{ fromJson(needs.plan.outputs.rest_matrix) }}
       fail-fast: false
     environment: ${{ matrix.target }}
 

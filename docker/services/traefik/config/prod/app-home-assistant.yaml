@@ -1,0 +1,18 @@
+---
+http:
+  routers:
+    home-assistant:
+      rule: Host(`ha.{{env "DOMAIN"}}`)
+      entryPoints:
+        - websecure
+      middlewares:
+        - chain-no-auth@file
+      service: home-assistant
+      tls:
+        certResolver: cloudflare
+  services:
+    home-assistant:
+      loadBalancer:
+        passHostHeader: true
+        servers:
+          - url: http://estia.{{env "DNS_ZONE"}}:80/

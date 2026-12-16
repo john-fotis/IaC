@@ -1,0 +1,4 @@
+*.yml linguist-detectable=true linguist-language=YAML
+*.yaml linguist-detectable=true linguist-language=YAML
+*sops.yml linguist-detectable=false
+*sops.yaml linguist-detectable=false

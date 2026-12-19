@@ -18,6 +18,10 @@ on:
         type: boolean
         default: false
 
+env:
+  # Profiles matching this regex are deployed first (tier 1); all others are tier 2
+  PRIORITY_PATTERN: "^prod"
+
 jobs:
   plan:
     runs-on: self-hosted
@@ -32,49 +36,15 @@ jobs:
 
       - name: Detect Environments from Git Changes
         id: detect
-        run: |
-          CHANGED_FILES=$(git diff --name-only \
-            ${{ github.event.before || 'HEAD~1' }} \
-            ${{ github.sha || 'HEAD' }} | grep -E 'compose\.(yml|yaml)$' || true)
-          if [ "${{ inputs.force_deploy }}" == "true" ] || [ -z "$CHANGED_FILES" ]; then
-            FILES_TO_SCAN=$(find docker -type f \( -name '*compose.yml' -o -name '*compose.yaml' \))
-          else
-            FILES_TO_SCAN=$CHANGED_FILES
-          fi
-          # Check if there are new updates for the defined services
-          if [ -z "$FILES_TO_SCAN" ]; then
-            echo 'priority_matrix=[]' >> "$GITHUB_OUTPUT"
-            echo 'rest_matrix=[]' >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          # Detect which profiles have new updates and categorize them into 2 matrices
-          PROFILES=$(yq eval '.services[].profiles | select(. != null) | .[]' $FILES_TO_SCAN \
-            sort -u | grep -v -- '---' || true)
-          if [ -z "$PROFILES" ]; then
-            echo 'priority_matrix=[]' >> "$GITHUB_OUTPUT"
-            echo 'rest_matrix=[]' >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          # Set up environment lists
-          PRIORITY_PROFILES=$(echo "$PROFILES" | grep -x 'prod' || true)
-          REST_PROFILES=$(echo "$PROFILES" | grep -vx 'prod' || true)
-          # Deploy priority environment updates first
-          if [ -n "$PRIORITY_PROFILES" ]; then
-            PRIORITY_JSON=$(echo "$PRIORITY_PROFILES" | jq -R . | jq -s -c .)
-          else
-            PRIORITY_JSON='[]'
-          fi
-          echo "priority_matrix=$PRIORITY_JSON" >> "$GITHUB_OUTPUT"
-          # Deploy low priority environment updates
-          if [ -n "$REST_PROFILES" ]; then
-            REST_JSON=$(echo "$REST_PROFILES" | jq -R . | jq -s -c .)
-          else
-            REST_JSON='[]'
-          fi
-          echo "rest_matrix=$REST_JSON" >> "$GITHUB_OUTPUT"
+        env:
+          BEFORE_SHA: ${{ github.event.before || 'HEAD~1' }}
+          AFTER_SHA: ${{ github.sha }}
+          FORCE_DEPLOY: ${{ inputs.force_deploy || 'false' }}
+          # PRIORITY_PATTERN comes from the workflow-level env
+        run: bash .github/scripts/detect-envs.sh
 
-  deploy_priority:
-    name: deploy (${{ matrix.target }})
+  deploy_tier1:
+    name: deploy [priority] (${{ matrix.target }})
     needs: plan
     if: >-
       ${{
@@ -116,13 +86,16 @@ jobs:
           echo "Executing for ${{ matrix.target }} with variables: $EXTRA_VARS"
           ansible-playbook -i inventories/docker.ini docker-deploy.yml $EXTRA_VARS
 
-  deploy:
-    needs: [plan, deploy_priority]
+  deploy_tier2:
+    name: deploy [rest] (${{ matrix.target }})
+    needs: [plan, deploy_tier1]
+    # Runs only if the priority tier succeeded or had nothing to deploy.
+    # Any failed/cancelled priority target blocks this tier.
     if: >-
       ${{
         always() &&
         needs.plan.result == 'success' &&
-        (needs.deploy_priority.result == 'success' || needs.deploy_priority.result == 'skipped') &&
+        (needs.deploy_tier1.result == 'success' || needs.deploy_tier1.result == 'skipped') &&
         needs.plan.outputs.rest_matrix != '[]' &&
         needs.plan.outputs.rest_matrix != ''
       }}

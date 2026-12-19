@@ -30,9 +30,9 @@ fi
 
 CHANGED_FILES=""
 if [ "$FORCE_DEPLOY" != "true" ]; then
-  CHANGED_FILES=$(git diff --name-only "$BEFORE_SHA" "$AFTER_SHA" \
-    | grep -E 'compose\.(yml|yaml)$' || true)
-fi
+  CHANGED_FILES=$(git diff --name-only --diff-filter=d "$BEFORE_SHA" "$AFTER_SHA" \
+  | grep -E 'compose\.(yml|yaml)$' || true)
+fiq
 
 if [ -n "$CHANGED_FILES" ]; then
   FILES_TO_SCAN=$CHANGED_FILES

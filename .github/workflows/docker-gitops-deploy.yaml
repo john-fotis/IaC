@@ -30,7 +30,7 @@ jobs:
       rest_matrix: ${{ steps.detect.outputs.rest_matrix }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           fetch-depth: 0
 
@@ -65,7 +65,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           fetch-depth: 0
 
@@ -73,17 +73,19 @@ jobs:
         working-directory: ansible
         env:
           ANSIBLE_CONFIG: ./ansible.cfg
+          TARGET: ${{ matrix.target }}
+          GIT_SHA: ${{ github.sha }}
           DRY_RUN: ${{ inputs.dry_run || 'false' }}
           FORCE: ${{ inputs.force_deploy || 'false' }}
           VERBOSE: ${{ inputs.verbose || 'false' }}
         run: |
-          EXTRA_VARS="-e target_env=${{ matrix.target }}"
+          EXTRA_VARS="-e target_env=$TARGET"
           EXTRA_VARS="$EXTRA_VARS -e dry_run=$DRY_RUN"
           EXTRA_VARS="$EXTRA_VARS -e force_deploy=$FORCE"
           EXTRA_VARS="$EXTRA_VARS -e verbose=$VERBOSE"
           EXTRA_VARS="$EXTRA_VARS -e skip_git_sync=true"
-          EXTRA_VARS="$EXTRA_VARS -e git_current_commit=${{ github.sha }}"
-          echo "Executing for ${{ matrix.target }} with variables: $EXTRA_VARS"
+          EXTRA_VARS="$EXTRA_VARS -e git_current_commit=$GIT_SHA"
+          echo "Executing for $TARGET with variables: $EXTRA_VARS"
           ansible-playbook -i inventories/docker.ini docker-deploy.yml $EXTRA_VARS
 
   deploy_tier2:
@@ -112,7 +114,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           fetch-depth: 0
 
@@ -120,15 +122,17 @@ jobs:
         working-directory: ansible
         env:
           ANSIBLE_CONFIG: ./ansible.cfg
+          TARGET: ${{ matrix.target }}
+          GIT_SHA: ${{ github.sha }}
           DRY_RUN: ${{ inputs.dry_run || 'false' }}
           FORCE: ${{ inputs.force_deploy || 'false' }}
           VERBOSE: ${{ inputs.verbose || 'false' }}
         run: |
-          EXTRA_VARS="-e target_env=${{ matrix.target }}"
+          EXTRA_VARS="-e target_env=$TARGET"
           EXTRA_VARS="$EXTRA_VARS -e dry_run=$DRY_RUN"
           EXTRA_VARS="$EXTRA_VARS -e force_deploy=$FORCE"
           EXTRA_VARS="$EXTRA_VARS -e verbose=$VERBOSE"
           EXTRA_VARS="$EXTRA_VARS -e skip_git_sync=true"
-          EXTRA_VARS="$EXTRA_VARS -e git_current_commit=${{ github.sha }}"
-          echo "Executing for ${{ matrix.target }} with variables: $EXTRA_VARS"
+          EXTRA_VARS="$EXTRA_VARS -e git_current_commit=$GIT_SHA"
+          echo "Executing for $TARGET with variables: $EXTRA_VARS"
           ansible-playbook -i inventories/docker.ini docker-deploy.yml $EXTRA_VARS
